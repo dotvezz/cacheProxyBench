@@ -32,9 +32,10 @@ type composeBindMount struct {
 }
 
 type composeSpec struct {
-	Name       string                        `yaml:"name"`
-	Services   map[string]composeServiceSpec `yaml:"services"`
-	composeDir string
+	Name         string                        `yaml:"name"`
+	TesterCPUSet string                        `yaml:"x-tester-cpuset"`
+	Services     map[string]composeServiceSpec `yaml:"services"`
+	composeDir   string
 }
 
 type portBinding struct {

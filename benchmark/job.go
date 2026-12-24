@@ -41,6 +41,7 @@ func Run(p profiles.Profile, timeline *Timeline) *Job {
 		timeline: timeline,
 	}
 
+	applyConfiguredTesterAffinity()
 	sampler := discoverTargetSampler(*host)
 	requestCount := p.PlannedRequestCount()
 	startTime := time.Now()

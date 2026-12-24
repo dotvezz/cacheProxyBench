@@ -1,5 +1,10 @@
 name: cache-proxy-bench
 
+# Host CPU affinity applied by the Go benchmark tester at startup (Layout B:
+# tester on 4 P-cores + 4 E-cores, target proxy on isolated 4-core E-cluster 4-7,
+# mockorigin on 2 LP-E cores 12-13, leaving 14-15 free for OS/desktop tasks).
+x-tester-cpuset: "0-3,8-11"
+
 services:
   alpine:
     image: docker.io/library/alpine:latest
@@ -8,6 +13,7 @@ services:
     build:
       context: .
       dockerfile: ./containers/mockorigin/Containerfile
+    cpuset: "12-13"
     environment:
       LATENCY: 20ms
       SPEED: 100Mbps
@@ -17,6 +23,7 @@ services:
   varnish:
     image: docker.io/library/varnish:9.0
     user: 0
+    cpuset: "4-7"
     environment:
       VARNISH_SIZE: 8G
     ports:
@@ -32,6 +39,7 @@ services:
 
   nginx:
     image: docker.io/library/nginx:alpine
+    cpuset: "4-7"
     ports:
       - "8080:80"
     volumes:
@@ -44,6 +52,7 @@ services:
   squid:
     image: docker.io/ubuntu/squid:latest
     command: [ "squid", "--foreground", "-f", "/etc/squid/squid.conf" ]
+    cpuset: "4-7"
     ports:
       - "8080:80"
     shm_size: 8g
@@ -58,6 +67,7 @@ services:
     build:
       context: ./containers/caddy-souin
       dockerfile: Containerfile
+    cpuset: "4-7"
     ports:
       - "8080:80"
     volumes:
@@ -71,6 +81,7 @@ services:
         XCADDY_DEBUG: 0
       context: ./containers/caddy-mak
       dockerfile: Containerfile
+    cpuset: "4-7"
     ports:
       - "8080:80"
       - "2020:2020"
@@ -85,6 +96,7 @@ services:
         XCADDY_DEBUG: 0
       context: ./containers/caddy-fastcache
       dockerfile: Containerfile
+    cpuset: "4-7"
     ports:
       - "8080:80"
       - "2020:2020"
