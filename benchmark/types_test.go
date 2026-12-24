@@ -195,3 +195,55 @@ func TestTimeline_Aggregations(t1 *testing.T) {
 		t1.Errorf("AvgCompleted() = %v, want 40ms", got)
 	}
 }
+
+func TestTimeline_ResourceAggregations(t1 *testing.T) {
+	var nilTimeline *Timeline
+	if nilTimeline.HasResourceMetrics() || nilTimeline.TargetContainer() != "" ||
+		nilTimeline.ResourceSamples() != nil || nilTimeline.AvgCPU() != 0 ||
+		nilTimeline.PeakCPU() != 0 || nilTimeline.AvgMemory() != 0 || nilTimeline.PeakMemory() != 0 {
+		t1.Fatalf("expected all resource aggregations on nil Timeline to be zero/empty")
+	}
+
+	var zeroTimeline Timeline
+	if zeroTimeline.HasResourceMetrics() || zeroTimeline.AvgCPU() != 0 || zeroTimeline.AvgMemory() != 0 {
+		t1.Fatalf("expected all resource aggregations on empty zero-value Timeline to be 0")
+	}
+
+	zeroTimeline.SetTargetContainer("nginx")
+	zeroTimeline.AppendResourceSample(ResourceSample{
+		At:          100 * time.Millisecond,
+		CPUPercent:  40.0,
+		MemoryBytes: 100,
+	})
+	zeroTimeline.AppendResourceSample(ResourceSample{
+		At:          200 * time.Millisecond,
+		CPUPercent:  120.0,
+		MemoryBytes: 300,
+	})
+
+	if !zeroTimeline.HasResourceMetrics() {
+		t1.Fatalf("expected HasResourceMetrics() == true")
+	}
+	if got := zeroTimeline.TargetContainer(); got != "nginx" {
+		t1.Errorf("TargetContainer() = %q, want nginx", got)
+	}
+	if got := zeroTimeline.AvgCPU(); got != 80.0 {
+		t1.Errorf("AvgCPU() = %v, want 80.0", got)
+	}
+	if got := zeroTimeline.PeakCPU(); got != 120.0 {
+		t1.Errorf("PeakCPU() = %v, want 120.0", got)
+	}
+	if got := zeroTimeline.AvgMemory(); got != 200 {
+		t1.Errorf("AvgMemory() = %d, want 200", got)
+	}
+	if got := zeroTimeline.PeakMemory(); got != 300 {
+		t1.Errorf("PeakMemory() = %d, want 300", got)
+	}
+
+	// Mutating returned slice must not mutate internal Timeline state.
+	snap := zeroTimeline.ResourceSamples()
+	snap[0].CPUPercent = 9999
+	if got := zeroTimeline.AvgCPU(); got != 80.0 {
+		t1.Errorf("ResourceSamples() did not return a defensive copy; AvgCPU() = %v", got)
+	}
+}

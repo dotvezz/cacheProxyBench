@@ -85,6 +85,17 @@ func (p *Profile) PlannedRequestCount() int {
 	return p.plannedRequestCount
 }
 
+// Duration returns the total planned timeline duration of the profile (the maximum track end time).
+func (p *Profile) Duration() time.Duration {
+	var maxTo time.Duration
+	for _, track := range p.Tracks {
+		if track.To > maxTo {
+			maxTo = track.To
+		}
+	}
+	return maxTo
+}
+
 func GetAll() []Profile {
 	return GetIncluded()
 }

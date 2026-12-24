@@ -38,10 +38,16 @@ func Run(p profiles.Profile, timeline *Timeline) *Job {
 	job := &Job{
 		cancelCh: make(chan struct{}),
 		doneCh:   make(chan struct{}),
+		timeline: timeline,
 	}
 
+	sampler := discoverTargetSampler(*host)
 	requestCount := p.PlannedRequestCount()
 	startTime := time.Now()
+	if timeline != nil {
+		timeline.SetStartTime(startTime)
+	}
+	stopSampler := startResourceSampler(sampler, startTime, timeline, job.cancelCh)
 	clients := requests.NewClientPool()
 
 	wg := &sync.WaitGroup{}
@@ -55,6 +61,7 @@ func Run(p profiles.Profile, timeline *Timeline) *Job {
 
 	go func() {
 		wg.Wait()
+		stopSampler()
 		close(job.doneCh)
 	}()
 
