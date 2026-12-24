@@ -50,6 +50,13 @@ tracks:
     paths:
       - /small_css
       - /medium_css
+  - name: huger spike
+    from: 8s
+    to: 9s
+    rps: 150_000
+    paths:
+      - /small_css
+      - /medium_css
   - name: big spike for large assets
     from: 7s
     to: 11s

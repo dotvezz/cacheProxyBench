@@ -1,0 +1,14 @@
+:80 {
+	fastcache {
+		path                     /var/cache/fastcache
+		memory_size              64MiB
+		disk_size                1GiB
+		ttl                      1h
+		stale_while_revalidate   30s
+		max_items                100000
+		vary                     Accept-Encoding
+		purge_allow              10.0.0.0/8
+	}
+
+	reverse_proxy mockorigin:80
+}

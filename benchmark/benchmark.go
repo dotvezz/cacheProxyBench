@@ -29,13 +29,13 @@ func runTrack(wg *sync.WaitGroup, track profiles.Track, startTime time.Time, cli
 		select {
 		case <-ticker.C:
 			if countStarted >= stopAfterN {
-				break
+				return
 			}
 			countStarted++
 			uri := *host + track.NextPath()
 			go doRequest(wg, uri, startTime, client, timeline)
 		case <-time.After(track.To - track.From):
-			break
+			return
 		case <-cancelCh:
 			return
 		}
@@ -83,9 +83,9 @@ func doRequest(wg *sync.WaitGroup, uri string, startTime time.Time, client *http
 }
 
 func isHit(resp *http.Response) bool {
-	cs := resp.Header.Get("Cache-Status")
-	if cs != "" {
-		csParts := strings.Split(cs, ";")
+	cs := resp.Header["Cache-Status"]
+	if len(cs) > 0 && cs[0] != "" {
+		csParts := strings.Split(cs[0], ";")
 		for i := range csParts {
 			if strings.TrimSpace(csParts[i]) == "hit" {
 				return true
@@ -98,9 +98,9 @@ func isHit(resp *http.Response) bool {
 }
 
 func isCollapsed(resp *http.Response) bool {
-	cs := resp.Header.Get("Cache-Status")
-	if cs != "" {
-		csParts := strings.Split(cs, ";")
+	cs := resp.Header["Cache-Status"]
+	if len(cs) > 0 && cs[0] != "" {
+		csParts := strings.Split(cs[0], ";")
 		for i := range csParts {
 			if strings.TrimSpace(csParts[i]) == "collapsed" {
 				return true

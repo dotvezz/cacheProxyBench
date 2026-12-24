@@ -1,9 +1,13 @@
 FROM docker.io/library/caddy:builder-alpine AS builder
 
+ARG XCADDY_DEBUG=0
+
 RUN xcaddy build \
-    --with github.com/dotvezz/mak-cache/plugins/caddy@v0.1.3
+    --with github.com/dotvezz/mak-cache/plugins/caddy@v0.4.0
 
 FROM docker.io/library/caddy:alpine
+
+RUN apk update
 
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 

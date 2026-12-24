@@ -64,12 +64,29 @@ services:
 
   caddy-mak:
     build:
+      args:
+        XCADDY_DEBUG: 0
       context: ./containers/caddy-mak
       dockerfile: Containerfile
     ports:
       - "8080:80"
+      - "2020:2020"
     volumes:
       - ./containers/caddy-mak/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - mockorigin
+
+  caddy-fastcache:
+    build:
+      args:
+        XCADDY_DEBUG: 0
+      context: ./containers/caddy-fastcache
+      dockerfile: Containerfile
+    ports:
+      - "8080:80"
+      - "2020:2020"
+    volumes:
+      - ./containers/caddy-fastcache/Caddyfile:/etc/caddy/Caddyfile:ro
     depends_on:
       - mockorigin
 

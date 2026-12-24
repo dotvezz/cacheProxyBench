@@ -1,0 +1,16 @@
+FROM docker.io/library/caddy:builder-alpine AS builder
+
+ARG XCADDY_DEBUG
+
+RUN xcaddy build \
+    --with github.com/frontyard/fastcache@v1.4.0
+
+FROM docker.io/library/caddy:alpine
+
+RUN apk update
+
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy
+
+EXPOSE 80
+
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
