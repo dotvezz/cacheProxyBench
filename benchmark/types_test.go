@@ -9,7 +9,58 @@ import (
 	"time"
 
 	"github.com/dotvezz/cacheProxyBench/profiles"
+	"github.com/dotvezz/cacheProxyBench/throttle"
 )
+
+func TestTrack_NextSpeed(t1 *testing.T) {
+	tests := []struct {
+		name        string
+		speeds      []throttle.Speed
+		repeatTimes int
+		want        []throttle.Speed
+	}{
+		{
+			name:        "empty",
+			speeds:      []throttle.Speed{},
+			repeatTimes: 1,
+			want:        []throttle.Speed{0},
+		},
+		{
+			name:        "nil",
+			speeds:      nil,
+			repeatTimes: 1,
+			want:        []throttle.Speed{0},
+		},
+		{
+			name:        "no overflow",
+			speeds:      []throttle.Speed{100, 200, 300},
+			repeatTimes: 2,
+			want:        []throttle.Speed{100, 200},
+		},
+		{
+			name:        "overflow",
+			speeds:      []throttle.Speed{100, 200, 300},
+			repeatTimes: 4,
+			want:        []throttle.Speed{100, 200, 300, 100},
+		},
+	}
+	for _, tt := range tests {
+		t1.Run(tt.name, func(t1 *testing.T) {
+			t := &profiles.Track{
+				Speeds: tt.speeds,
+			}
+
+			got := make([]throttle.Speed, 0)
+			for range tt.repeatTimes {
+				got = append(got, t.NextSpeed())
+			}
+
+			if !slices.Equal(tt.want, got) {
+				t1.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
 
 func TestTrack_NextPath(t1 *testing.T) {
 	tests := []struct {

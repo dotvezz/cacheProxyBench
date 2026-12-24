@@ -8,6 +8,11 @@ tracks:
     rps: 50
     paths:
       - /small_css
+    speeds:
+      - 10Mbps
+      - 50Mbps
+      - 100Mbps
+      - unlimited
   - name: image
     from: 1s
     to: 5s
@@ -21,6 +26,11 @@ tracks:
     paths:
       - /binary_1mb
       - /binary_100kb
+    speeds:
+      - 100Mbps
+      - 250Mbps
+      - 1Gbps
+      - unlimited
   - name: bigger binary included
     from: 1s
     to: 2s
@@ -36,6 +46,11 @@ tracks:
     paths:
       - /small_css
       - /medium_css
+    speeds:
+      - 5Mbps
+      - 25Mbps
+      - 100Mbps
+      - unlimited
   - name: big spike
     from: 6s
     to: 7s
@@ -64,3 +79,8 @@ tracks:
     paths:
       - /large_css
       - /large_json
+    speeds:
+      - 50Mbps
+      - 100Mbps
+      - 500Mbps
+      - unlimited

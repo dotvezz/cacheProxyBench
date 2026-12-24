@@ -8,6 +8,9 @@ services:
     build:
       context: .
       dockerfile: ./containers/mockorigin/Containerfile
+    environment:
+      LATENCY: 20ms
+      SPEED: 100Mbps
     ports:
       - "8000:80"
 

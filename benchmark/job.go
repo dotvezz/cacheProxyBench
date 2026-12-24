@@ -42,14 +42,14 @@ func Run(p profiles.Profile, timeline *Timeline) *Job {
 
 	requestCount := p.PlannedRequestCount()
 	startTime := time.Now()
-	client := requests.NewClient()
+	clients := requests.NewClientPool()
 
 	wg := &sync.WaitGroup{}
 	wg.Add(requestCount)
 
 	for _, t := range p.Tracks {
 		_ = time.AfterFunc(t.From, func() {
-			runTrack(wg, t, startTime, client, timeline, job.cancelCh)
+			runTrack(wg, t, startTime, clients, timeline, job.cancelCh)
 		})
 	}
 

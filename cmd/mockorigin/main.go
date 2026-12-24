@@ -11,6 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
+
+	"github.com/dotvezz/cacheProxyBench/throttle"
 )
 
 //go:embed responses
@@ -22,24 +25,70 @@ type mockResponse struct {
 	body    []byte
 }
 
-var responses = make(map[string]*mockResponse)
-var requestCount uint64
+type serverConfig struct {
+	port    string
+	latency time.Duration
+	speed   throttle.Speed
+}
+
+var (
+	responses     = make(map[string]*mockResponse)
+	requestCount  uint64
+	originLatency time.Duration
+	originSpeed   throttle.Speed
+)
+
+func parseConfig(getenv func(string) string) (serverConfig, error) {
+	cfg := serverConfig{
+		port: strings.TrimSpace(getenv("PORT")),
+	}
+	if cfg.port == "" {
+		cfg.port = "80"
+	}
+
+	if rawLatency := strings.TrimSpace(getenv("LATENCY")); rawLatency != "" {
+		d, err := time.ParseDuration(rawLatency)
+		if err != nil {
+			return cfg, fmt.Errorf("invalid LATENCY %q: %w", rawLatency, err)
+		}
+		if d < 0 {
+			return cfg, fmt.Errorf("invalid LATENCY %q: latency cannot be negative", rawLatency)
+		}
+		cfg.latency = d
+	}
+
+	if rawSpeed := strings.TrimSpace(getenv("SPEED")); rawSpeed != "" {
+		s, err := throttle.ParseSpeed(rawSpeed)
+		if err != nil {
+			return cfg, fmt.Errorf("invalid SPEED %q: %w", rawSpeed, err)
+		}
+		cfg.speed = s
+	}
+
+	return cfg, nil
+}
 
 func main() {
 	if err := loadResponses(); err != nil {
 		log.Fatalf("Failed to load mock responses: %v", err)
 	}
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "80"
+	cfg, err := parseConfig(os.Getenv)
+	if err != nil {
+		log.Fatalf("Failed to parse server configuration: %v", err)
 	}
-	addr := ":" + port
+	originLatency = cfg.latency
+	originSpeed = cfg.speed
+
+	addr := ":" + cfg.port
 
 	http.HandleFunc("/_requests", handleRequestsEndpoint)
 	http.HandleFunc("/", handleRequest)
 
-	log.Printf("Mock origin server listening on %s (%d endpoints loaded)...", addr, len(responses))
+	log.Printf(
+		"Mock origin server listening on %s (%d endpoints loaded, latency=%s, speed=%s)...",
+		addr, len(responses), originLatency, originSpeed,
+	)
 	if err := http.ListenAndServe(addr, nil); err != nil {
 		log.Fatalf("Server failed to start: %v", err)
 	}
@@ -134,6 +183,10 @@ func loadResponses() error {
 }
 
 func handleRequest(w http.ResponseWriter, r *http.Request) {
+	serveRequest(w, r, originLatency, originSpeed)
+}
+
+func serveRequest(w http.ResponseWriter, r *http.Request, latency time.Duration, speed throttle.Speed) {
 	cleanPath := path.Clean(r.URL.Path)
 	if cleanPath == "/_requests" {
 		handleRequestsEndpoint(w, r)
@@ -142,9 +195,19 @@ func handleRequest(w http.ResponseWriter, r *http.Request) {
 
 	atomic.AddUint64(&requestCount, 1)
 
+	if latency > 0 {
+		timer := time.NewTimer(latency)
+		select {
+		case <-timer.C:
+		case <-r.Context().Done():
+			timer.Stop()
+			return
+		}
+	}
+
 	lookupMethod := r.Method
-	if lookupMethod == "HEAD" {
-		lookupMethod = "GET"
+	if lookupMethod == http.MethodHead {
+		lookupMethod = http.MethodGet
 	}
 	key := fmt.Sprintf("%s %s", lookupMethod, cleanPath)
 
@@ -168,7 +231,11 @@ func handleRequest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(resp.status)
-	if r.Method != "HEAD" {
-		w.Write(resp.body)
+	if r.Method != http.MethodHead && len(resp.body) > 0 {
+		var flush func()
+		if f, ok := w.(http.Flusher); ok {
+			flush = f.Flush
+		}
+		_, _ = throttle.WriteBytes(r.Context(), w, resp.body, speed, flush)
 	}
 }

@@ -4,17 +4,23 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/dotvezz/cacheProxyBench/throttle"
 )
 
 type Track struct {
-	Name  string        `yaml:"name,omitempty"`
-	Paths []string      `yaml:"paths"`
-	RPS   int           `yaml:"rps,omitempty"`
-	From  time.Duration `yaml:"from,omitempty"`
-	To    time.Duration `yaml:"to,omitempty"`
+	Name   string           `yaml:"name,omitempty"`
+	Paths  []string         `yaml:"paths"`
+	Speeds []throttle.Speed `yaml:"speeds,omitempty"`
+	RPS    int              `yaml:"rps,omitempty"`
+	From   time.Duration    `yaml:"from,omitempty"`
+	To     time.Duration    `yaml:"to,omitempty"`
 
 	pathI     int
 	pathMutex *sync.Mutex
+
+	speedI     int
+	speedMutex *sync.Mutex
 
 	plannedRequestCount int
 }
@@ -32,6 +38,21 @@ func (t *Track) NextPath() string {
 	t.pathI++
 
 	return t.Paths[i]
+}
+
+func (t *Track) NextSpeed() throttle.Speed {
+	if t.speedMutex == nil {
+		t.speedMutex = &sync.Mutex{}
+	}
+	if len(t.Speeds) == 0 {
+		return 0
+	}
+	t.speedMutex.Lock()
+	defer t.speedMutex.Unlock()
+	i := (t.speedI) % len(t.Speeds)
+	t.speedI++
+
+	return t.Speeds[i]
 }
 
 func (t *Track) PlannedRequestCount() (count int) {

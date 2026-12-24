@@ -3,7 +3,6 @@ package benchmark
 import (
 	"errors"
 	"flag"
-	"io"
 	"net/http"
 	"net/http/httptrace"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/dotvezz/cacheProxyBench/profiles"
 	"github.com/dotvezz/cacheProxyBench/requests"
+	"github.com/dotvezz/cacheProxyBench/throttle"
 )
 
 var (
@@ -20,7 +20,7 @@ var (
 	host = flag.String("host", "http://127.0.0.1:8080", "host:port")
 )
 
-func runTrack(wg *sync.WaitGroup, track profiles.Track, startTime time.Time, client *http.Client, timeline *Timeline, cancelCh <-chan struct{}) {
+func runTrack(wg *sync.WaitGroup, track profiles.Track, startTime time.Time, clients *requests.ClientPool, timeline *Timeline, cancelCh <-chan struct{}) {
 	stopAfterN := track.PlannedRequestCount()
 	countStarted := 0
 	ticker := time.NewTicker(time.Second / time.Duration(track.RPS))
@@ -33,7 +33,8 @@ func runTrack(wg *sync.WaitGroup, track profiles.Track, startTime time.Time, cli
 			}
 			countStarted++
 			uri := *host + track.NextPath()
-			go doRequest(wg, uri, startTime, client, timeline)
+			speed := track.NextSpeed()
+			go doRequest(wg, uri, speed, startTime, clients.Get(speed), timeline, cancelCh)
 		case <-time.After(track.To - track.From):
 			return
 		case <-cancelCh:
@@ -42,7 +43,7 @@ func runTrack(wg *sync.WaitGroup, track profiles.Track, startTime time.Time, cli
 	}
 }
 
-func doRequest(wg *sync.WaitGroup, uri string, startTime time.Time, client *http.Client, timeline *Timeline) {
+func doRequest(wg *sync.WaitGroup, uri string, speed throttle.Speed, startTime time.Time, client *http.Client, timeline *Timeline, cancelCh <-chan struct{}) {
 	func() {
 		req := requests.Get(http.MethodGet, uri)
 		defer func() {
@@ -68,16 +69,18 @@ func doRequest(wg *sync.WaitGroup, uri string, startTime time.Time, client *http
 			result.Error = ErrNilResponse
 		}
 
-		result.Completed = time.Since(startTime)
 		if resp != nil {
-			if _, err = io.Copy(io.Discard, resp.Body); err != nil {
-				panic(err)
+			_, copyErr := throttle.CopyDiscard(resp.Body, speed, cancelCh)
+			_ = resp.Body.Close()
+			if copyErr != nil && result.Error == nil {
+				result.Error = copyErr
 			}
 
 			result.Hit = isHit(resp)
 			result.Collapsed = isCollapsed(resp)
 		}
 
+		result.Completed = time.Since(startTime)
 		timeline.Append(result)
 	}()
 }

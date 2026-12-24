@@ -3,7 +3,7 @@ FROM docker.io/library/caddy:builder-alpine AS builder
 ARG XCADDY_DEBUG=0
 
 RUN xcaddy build \
-    --with github.com/dotvezz/mak-cache/plugins/caddy@v0.4.0
+    --with github.com/dotvezz/mak-cache/plugins/caddy@v0.4.2
 
 FROM docker.io/library/caddy:alpine
 
